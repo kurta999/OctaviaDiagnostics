@@ -62,10 +62,11 @@ With the car stationary, turn the ignition on. USB powers the Nucleo and supplie
 | `dtc` | Read confirmed, pending and permanent emissions codes |
 | `vag` | Use VW TP 2.0 to read engine ECU software identification, VIN, measuring group 001 and fault memory |
 | `vaglive` | Read BXE groups 001, 003, 011 and 013 using a single temporary session |
-| `vagmodules` | Scan the gateway, instrument cluster, engine, ABS and airbags |
+| `vagmodules` | Scan installed engine, gateway, safety and body modules |
 | `vagengine`, `vaggateway`, `vagcluster`, `vagabs`, `vagairbag` | Read the selected module’s fault details and request available freeze frames |
+| `vagdriverdoor`, `vagrearleftdoor` | Read door-controller identification and fault memory where the gateway can reach it |
 
-The firmware stays idle until a command arrives. Active commands send standard diagnostic reads and the ISO-TP flow control needed for multi-frame replies. An explicit zero-DTC ECU reply is printed as zero codes. A timeout is reported as no response. Acknowledgment by another CAN node confirms that a node received the frame. A reply with a supported-PID bitmap confirms that an OBD ECU answered. A gateway can keep its diagnostic bus quiet during `listen`. When the request is acknowledged but no ECU answers, `probe`, `scan`, and `live` can try the 11-bit functional address, the 11-bit engine ECU address, and the 29-bit functional address. Other reads use the last profile that answered, or the 11-bit functional address after boot.
+The firmware stays idle until a command arrives. The PowerShell commands in the table send diagnostic reads and the ISO-TP flow control needed for multi-frame replies. An explicit zero-DTC ECU reply is printed as zero codes. A timeout is reported as no response. Acknowledgment by another CAN node confirms that a node received the frame. A reply with a supported-PID bitmap confirms that an OBD ECU answered. A gateway can keep its diagnostic bus quiet during `listen`. When the request is acknowledged but no ECU answers, `probe`, `scan`, and `live` can try the 11-bit functional address, the 11-bit engine ECU address, and the 29-bit functional address. Other reads use the last profile that answered, or the 11-bit functional address after boot.
 
 If `selftest` passes but `probe` reports a CAN transmission error, check the transceiver supply and normal-mode pin, common ground, TXD/RXD, DB9 CANH/CANL, and ignition state, then repeat `probe`. If you get an acknowledged frame but no ECU response, check the same socket with a known-working OBD-II reader to verify that the gateway answers generic OBD requests. Close any other program using the COM port before starting the PowerShell client.
 
@@ -79,9 +80,13 @@ The command opens a temporary diagnostic session and closes the transport channe
 
 ## Windows desktop app
 
-Open `build/OctaviaDesktop-1.4/OctaviaDiagnostics.exe` on a Windows PC with the .NET 10 Desktop Runtime. Select the ST-LINK virtual port (**COM9** on this PC), choose **Connect**, and then choose **Scan engine** with the ignition on. The dashboard shows the VIN, engine ECU software, stored faults and engine readings.
+Open `build/OctaviaDesktop-1.5/OctaviaDiagnostics.exe` on a Windows PC with the .NET 10 Desktop Runtime. Select the ST-LINK virtual port (**COM9** on this PC), choose **Connect**, and then choose **Scan engine** with the ignition on. The dashboard shows the VIN, engine ECU software, stored faults and engine readings. **Hide VIN** masks the VIN on the engine dashboard for screenshots. Session logs and text reports may still include the VIN.
 
-**Start live** samples the engine every five seconds and can plot any decoded signal. Firmware 1.4 adds the BXE groups and the module commands. **Vehicle modules** runs read-only VW TP 2.0 and UDS queries for the gateway, instrument cluster, engine, ABS and airbags. Select a module and choose **Read selected details** to request its freeze frames. The app shows present, pending or stored states when it can interpret the ECU’s status bits. It displays returned freeze-frame bytes with the associated fault code when the format supplies one. A module can respond while withholding fault memory or supplying no snapshot.
+**Start live** samples the engine every five seconds and can plot any decoded signal. **Vehicle modules** runs VW TP 2.0 and UDS queries for the gateway, instrument cluster, engine, ABS, airbags and other modules. Select a module and choose **Read selected details** to request its freeze frames. The app shows present, pending or stored states when it can interpret the ECU’s status bits. It displays returned freeze-frame bytes with the associated fault code when the format supplies one. A module can respond while withholding fault memory or supplying no snapshot.
+
+With firmware 1.5, **Clear selected faults…** becomes available after a successful fault read on the current connection. The app asks for confirmation, sends a single targeted erase request over the module’s reported protocol and re-reads fault memory. The session log retains the original response. On the tested BXE engine ECU, the engine acknowledged the KWP erase and initially reported zero fault records. A later scan found P1650 present again while P0117 stayed clear.
+
+The driver-door controller at address **42** reported part **1T0 959 701 T**, software **2107**, and zero faults. Address **62** returned no standalone diagnostic reply on the tested car. Window movement is unavailable until an output test can be verified for the installed controller.
 
 **Recordings** saves timestamped samples to CSV, replays at 1×, 5× or 20×, and overlays two sessions aligned by elapsed time. Each of the two chart tracks has its own signal and unit. **Auto reconnect** remembers the port and retries it after USB loss. An active recording can resume once the board returns. A manual disconnect finishes the open recording.
 
@@ -90,7 +95,17 @@ Open `build/OctaviaDesktop-1.4/OctaviaDiagnostics.exe` on a Windows PC with the 
 Build the app from this directory with the .NET SDK.
 
 ```powershell
-dotnet publish .\Desktop\OctaviaDiagnostics.csproj -c Release -o .\build\OctaviaDesktop-1.4 --no-self-contained
+dotnet publish .\Desktop\OctaviaDiagnostics.csproj -c Release -o .\build\OctaviaDesktop-1.5 --no-self-contained
 ```
+
+### Screenshots from the connected Octavia
+
+![Engine dashboard showing live BXE readings and the two fault codes before clearing](docs/screenshots/engine-live.jpg)
+
+![Vehicle module scan with the engine ECU fault memory selected](docs/screenshots/vehicle-modules.jpg)
+
+![Live identification and fault memory of the driver-door controller](docs/screenshots/driver-door.jpg)
+
+![Follow-up scan after clearing the engine ECU, showing P1650 present again](docs/screenshots/engine-after-clear.jpg)
 
 WPF application source is in `Desktop/`. It uses Windows serial APIs to communicate directly with the Nucleo. Close other serial tools before opening the same COM port in the app.

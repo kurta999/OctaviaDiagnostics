@@ -14,8 +14,17 @@ internal sealed record ModuleTarget(string Address, string Name, string Command)
         new("09", "Central electrics", "vagelectrics"),
         new("16", "Steering column", "vagcolumn"),
         new("44", "Steering assist", "vagsteering"),
-        new("56", "Radio", "vagradio")
+        new("56", "Radio", "vagradio"),
+        new("42", "Driver door", "vagdriverdoor"),
+        new("62", "Rear left door", "vagrearleftdoor")
     ];
+
+    public string? ClearCommand(string protocol) => protocol switch
+    {
+        "KWP" => "clearkwp" + Command[3..],
+        "UDS" => "clearuds" + Command[3..],
+        _ => null
+    };
 }
 
 internal sealed class ModuleReading(ModuleTarget target)
@@ -28,6 +37,8 @@ internal sealed class ModuleReading(ModuleTarget target)
     public string PartNumber { get; private set; } = "—";
     public List<EngineFault> Faults { get; } = [];
     public List<string> Snapshots { get; } = [];
+    public bool FaultMemoryRead => Protocol is "KWP" or "UDS" &&
+        Status == $"{Faults.Count} fault records";
 
     public static IEnumerable<ModuleReading> Parse(IEnumerable<string> lines)
     {

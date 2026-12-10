@@ -10,6 +10,7 @@ namespace OctaviaDiagnostics;
 public partial class MainWindow
 {
     private readonly Dictionary<string, ModuleReading> moduleReadings = new();
+    private readonly HashSet<string> modulesReadSinceConnect = new();
     private readonly DispatcherTimer playbackTimer = new() { Interval = TimeSpan.FromMilliseconds(125) };
     private readonly Stopwatch playbackClock = new();
     private EngineSample[] recordingA = [], recordingB = [];
@@ -73,15 +74,32 @@ public partial class MainWindow
             lines.Add("Freeze-frame records");
             lines.AddRange(module.Snapshots);
         }
+        if (module.Address is "42" or "62")
+        {
+            lines.Add("");
+            lines.Add("Window movement requires a verified output test for this door controller.");
+        }
         ModuleOutput.Text = string.Join(Environment.NewLine, lines);
     }
 
     private void UpdateModuleResults(CommandResult result)
     {
         if (result.Command == "vagmodules")
+        {
             moduleReadings.Clear();
+            modulesReadSinceConnect.Clear();
+        }
+        else if (ModuleTarget.All.FirstOrDefault(target => target.Command == result.Command) is { } requested)
+        {
+            moduleReadings.Remove(requested.Address);
+            modulesReadSinceConnect.Remove(requested.Address);
+        }
         foreach (ModuleReading module in ModuleReading.Parse(result.Lines))
+        {
             moduleReadings[module.Address] = module;
+            if (module.FaultMemoryRead)
+                modulesReadSinceConnect.Add(module.Address);
+        }
 
         string? selected = (ModuleRows.SelectedItem as ModuleReading)?.Address;
         ModuleRows.ItemsSource = ModuleTarget.All.Select(target =>
@@ -97,6 +115,77 @@ public partial class MainWindow
             await RunCommand(module.Target.Command);
     }
 
+    private async void ModuleClear_Click(object sender, RoutedEventArgs e)
+    {
+        if (connection is not { } serial || busy || ModuleRows.SelectedItem is not ModuleReading module ||
+            ClearCommand(module) is not string command)
+            return;
+
+        busy = true;
+        UpdateControls();
+        bool confirmed = false;
+        string? eraseStatus = null;
+        try
+        {
+            var answer = MessageBox.Show(this,
+                $"Erase all stored fault codes and their freeze-frame data from {module.Address} · {module.Name}?\n\n" +
+                "The code list read before this operation remains in the session log.",
+                "Clear module faults", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (answer != MessageBoxResult.Yes)
+                return;
+
+            confirmed = true;
+            SetStatus($"Requesting fault-memory erase on {module.Name}…");
+            var cancellation = lifetime.Token;
+            var erase = await Task.Run(() => serial.Execute(command, cancellation), cancellation);
+            if (closing)
+                return;
+            AppendLog(command, erase.Output);
+            string prefix = $"ClearFault {module.Address} ";
+            eraseStatus = erase.Lines.FirstOrDefault(line => line.StartsWith(prefix, StringComparison.Ordinal))?[prefix.Length..]
+                ?? "Erase result unknown.";
+
+            SetStatus("Reading fault memory again…");
+            var result = await Task.Run(() => serial.Execute(module.Target.Command, cancellation), cancellation);
+            if (closing)
+                return;
+            AppendLog(result.Command, result.Output);
+            UpdateModuleResults(result);
+            moduleReadings.TryGetValue(module.Address, out var updated);
+            bool verified = updated is { FaultMemoryRead: true } && updated.Protocol == module.Protocol;
+            if (module.Address == "01")
+                ShowEngineFaults(verified ? updated!.Faults : null);
+            string verification = !verified
+                ? "The follow-up read could not verify fault memory."
+                : updated!.Faults.Count == 0 ? "The follow-up read found zero faults."
+                : $"The follow-up read found {updated.Faults.Count} fault record(s).";
+            SetStatus($"{eraseStatus} {verification}", !erase.Succeeded || !verified || updated!.Faults.Count != 0);
+        }
+        catch (Exception error) when (error is IOException or TimeoutException)
+        {
+            if (confirmed)
+            {
+                string message = $"{eraseStatus ?? "Erase result unknown."} Read the module again before retrying.";
+                AppendLog(command, message + " " + error.Message);
+                HandleConnectionLoss(message);
+            }
+        }
+        catch (OperationCanceledException) when (closing)
+        {
+        }
+        finally
+        {
+            busy = false;
+            if (!closing)
+                UpdateControls();
+        }
+    }
+
+    private string? ClearCommand(ModuleReading module) =>
+        modulesReadSinceConnect.Contains(module.Address) && module.Faults.Count != 0 &&
+        module.Target.ClearCommand(module.Protocol) is string command && supportedCommands.Contains(command)
+            ? command : null;
+
     private async void EngineDetails_Click(object sender, RoutedEventArgs e)
     {
         ModulesNav.IsChecked = true;
@@ -110,6 +199,8 @@ public partial class MainWindow
         ModuleScan.IsEnabled = EngineDetails.IsEnabled = moduleAccess;
         ModuleDetails.IsEnabled = moduleAccess && ModuleRows.SelectedItem is ModuleReading module &&
             supportedCommands.Contains(module.Target.Command);
+        ModuleClear.IsEnabled = moduleAccess && ModuleRows.SelectedItem is ModuleReading selected &&
+            ClearCommand(selected) is not null;
         UpdateRecordingControls();
     }
 

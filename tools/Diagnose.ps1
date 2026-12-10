@@ -5,7 +5,8 @@ param(
     [string] $Port,
     [ValidateSet('info', 'selftest', 'listen', 'probe', 'scan', 'vin', 'dtc', 'live', 'vag', 'vaglive',
         'vagmodules', 'vagengine', 'vaggateway', 'vagcluster', 'vagabs', 'vagairbag',
-        'vagtransmission', 'vagclimate', 'vagelectrics', 'vagcolumn', 'vagsteering', 'vagradio', 'help')]
+        'vagtransmission', 'vagclimate', 'vagelectrics', 'vagcolumn', 'vagsteering', 'vagradio',
+        'vagdriverdoor', 'vagrearleftdoor', 'help')]
     [string[]] $Command = @('info', 'scan')
 )
 

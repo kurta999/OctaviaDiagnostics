@@ -81,7 +81,8 @@ internal sealed partial class SerialConnection : IDisposable
         // The firmware console accepts a complete lower-case command terminated by LF.
         if (command is not ("info" or "help" or "vag" or "vaglive" or "scan" or "probe" or "dtc" or
                             "vin" or "live" or "selftest" or "listen" or "vagmodules") &&
-            !ModuleTarget.All.Any(module => module.Command == command))
+            !ModuleTarget.All.Any(module => module.Command == command ||
+                module.ClearCommand("KWP") == command || module.ClearCommand("UDS") == command))
             throw new ArgumentException("Unknown diagnostics command.", nameof(command));
 
         cancellationToken.ThrowIfCancellationRequested();

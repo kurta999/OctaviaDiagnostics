@@ -463,6 +463,14 @@ typedef struct {
     uint16_t rx;
 } Module;
 
+static const Module module_addresses[] = {
+    {0x19, GATEWAY, 0x710, 0x77A}, {0x17, 0x17, 0x714, 0x77E}, {0x01, ENGINE, 0x7E0, 0x7E8},
+    {0x03, 0x03, 0x713, 0x77D}, {0x15, 0x15, 0x715, 0x77F}, {0x02, 0x02, 0x7E1, 0x7E9},
+    {0x08, 0x08, 0x746, 0x7B0}, {0x09, 0x09, 0x70E, 0x778}, {0x16, 0x16, 0x70C, 0x776},
+    {0x44, 0x44, 0x712, 0x77C}, {0x56, 0x56, 0x718, 0x782},
+    {0x42, 0, 0x74A, 0x7B4}, {0x62, 0, 0, 0}
+};
+
 static void snapshot_hex(uint8_t address, const char *code, const uint8_t *bytes, unsigned count)
 {
     for (unsigned offset = 0; offset < count; offset += 24) {
@@ -517,12 +525,24 @@ static void map_installation_list(Channel *channel, Module *modules, unsigned co
     }
 }
 
+static void query_gateway(Module *modules, unsigned count)
+{
+    Channel gateway = {0};
+    if (open_channel(GATEWAY, &gateway)) {
+        map_installation_list(&gateway, modules, count);
+    }
+    close_channel(&gateway);
+}
+
 typedef enum {MODULE_SILENT, MODULE_RESPONDED, MODULE_FAULTS_READ} ModuleState;
 
 static ModuleState module_kwp(Module *module, Module *modules, unsigned count, bool details)
 {
     Channel channel = {0};
     Response response;
+    if (!module->logical) {
+        return MODULE_SILENT;
+    }
     if (!open_channel(module->logical, &channel)) {
         bool answered = channel.transmit_id != 0;
         close_channel(&channel);
@@ -555,7 +575,7 @@ static ModuleState module_kwp(Module *module, Module *modules, unsigned count, b
             console_printf("ModuleId %02X %s / %s\r\n", address, part, version);
         }
     }
-    int format = response.length > 0 ? obtain_codes(&channel, &response) : -1;
+    int format = channel.transmit_id ? obtain_codes(&channel, &response) : -1;
     if (format < 0) {
         console_printf("Module %02X KWP Fault memory unavailable\r\n", address);
         close_channel(&channel);
@@ -605,19 +625,30 @@ static ModuleState module_kwp(Module *module, Module *modules, unsigned count, b
     return MODULE_FAULTS_READ;
 }
 
-static bool module_uds(const Module *module, bool details, bool report_silence)
+static bool read_uds_faults(const Module *module, const uint8_t **data, unsigned *length)
 {
     const uint8_t query[] = {0x19, 0x02, 0xFF};
+    *length = 0;
+    return module->tx && isotp_request(module->tx, module->rx, query, sizeof(query), data, length);
+}
+
+static bool valid_uds_faults(const uint8_t *data, unsigned length)
+{
+    return length >= 3 && data[0] == 0x59 && data[1] == 0x02 && (length - 3) % 4 == 0;
+}
+
+static bool module_uds(const Module *module, bool details, bool report_silence)
+{
     const uint8_t *data;
     unsigned length;
     unsigned address = module->address;
-    if (!isotp_request(module->tx, module->rx, query, sizeof(query), &data, &length)) {
+    if (!read_uds_faults(module, &data, &length)) {
         if (report_silence) {
             console_printf("Module %02X NONE No diagnostic reply\r\n", address);
         }
         return false;
     }
-    if (length < 3 || data[0] != 0x59 || data[1] != 0x02 || (length - 3) % 4 != 0) {
+    if (!valid_uds_faults(data, length)) {
         if (length == 3 && data[0] == 0x7F) {
             console_printf("Module %02X UDS Fault memory rejected (%02X)\r\n", address, (unsigned)data[2]);
         } else {
@@ -673,12 +704,8 @@ static bool module_uds(const Module *module, bool details, bool report_silence)
 
 bool vag_modules(uint8_t address)
 {
-    Module modules[] = {
-        {0x19, GATEWAY, 0x710, 0x77A}, {0x17, 0x17, 0x714, 0x77E}, {0x01, ENGINE, 0x7E0, 0x7E8},
-        {0x03, 0x03, 0x713, 0x77D}, {0x15, 0x15, 0x715, 0x77F}, {0x02, 0x02, 0x7E1, 0x7E9},
-        {0x08, 0x08, 0x746, 0x7B0}, {0x09, 0x09, 0x70E, 0x778}, {0x16, 0x16, 0x70C, 0x776},
-        {0x44, 0x44, 0x712, 0x77C}, {0x56, 0x56, 0x718, 0x782}
-    };
+    Module modules[sizeof(module_addresses) / sizeof(module_addresses[0])];
+    memcpy(modules, module_addresses, sizeof(modules));
     if (!can_start(CAN_VAG)) {
         can_stop();
         console_printf("FDCAN initialization failed\r\n");
@@ -686,11 +713,7 @@ bool vag_modules(uint8_t address)
     }
     const unsigned count = sizeof(modules) / sizeof(modules[0]);
     if (address && address != 0x19 && address != 0x01) {
-        Channel gateway = {0};
-        if (open_channel(GATEWAY, &gateway)) {
-            map_installation_list(&gateway, modules, count);
-        }
-        close_channel(&gateway);
+        query_gateway(modules, count);
     }
     bool result = false;
     for (unsigned index = 0; index < count; ++index) {
@@ -704,4 +727,84 @@ bool vag_modules(uint8_t address)
     }
     can_stop();
     return result;
+}
+
+static bool report_clear(uint8_t address, const uint8_t *data, unsigned length, bool uds)
+{
+    bool acknowledged = length == 1 && data[0] == 0x54;
+    if (!uds && length == 3 && data[0] == 0x54 && data[1] == 0xFF && data[2] == 0) {
+        acknowledged = true;
+    }
+    if (acknowledged) {
+        console_printf("ClearFault %02X ECU acknowledged the erase request.\r\n", (unsigned)address);
+    } else if (length == 3 && data[0] == 0x7F && data[1] == 0x14) {
+        console_printf("ClearFault %02X ECU rejected the erase request (NRC %02X).\r\n",
+                       (unsigned)address, (unsigned)data[2]);
+    } else {
+        console_printf("ClearFault %02X Erase result unknown. Read fault memory again before retrying.\r\n",
+                       (unsigned)address);
+    }
+    return acknowledged;
+}
+
+static bool clear_kwp(const Module *module)
+{
+    Channel channel = {0};
+    Response response;
+    bool acknowledged = false;
+    if (!module->logical || !open_channel(module->logical, &channel) ||
+        !start_kwp(&channel, &response) || obtain_codes(&channel, &response) < 0) {
+        console_printf("ClearFault %02X Erase skipped because KWP fault memory could not be read.\r\n",
+                       (unsigned)module->address);
+    } else if (response.data[1] == 0) {
+        console_printf("ClearFault %02X Erase skipped because fault memory was already empty.\r\n",
+                       (unsigned)module->address);
+    } else {
+        const uint8_t clear[] = {0x14, 0xFF, 0x00};
+        request_kwp(&channel, clear, sizeof(clear), &response);
+        acknowledged = report_clear(module->address, response.data, response.length, false);
+    }
+    close_channel(&channel);
+    return acknowledged;
+}
+
+static bool clear_uds(const Module *module)
+{
+    const uint8_t *data = NULL;
+    unsigned length;
+    if (!read_uds_faults(module, &data, &length) || !valid_uds_faults(data, length)) {
+        console_printf("ClearFault %02X Erase skipped because UDS fault memory could not be read.\r\n",
+                       (unsigned)module->address);
+        return false;
+    }
+    if (length == 3) {
+        console_printf("ClearFault %02X Erase skipped because fault memory was already empty.\r\n",
+                       (unsigned)module->address);
+        return false;
+    }
+    const uint8_t clear[] = {0x14, 0xFF, 0xFF, 0xFF};
+    isotp_request(module->tx, module->rx, clear, sizeof(clear), &data, &length);
+    return report_clear(module->address, data, length, true);
+}
+
+bool vag_clear(uint8_t address, bool uds)
+{
+    for (unsigned index = 0; index < sizeof(module_addresses) / sizeof(module_addresses[0]); ++index) {
+        Module module = module_addresses[index];
+        if (module.address != address) {
+            continue;
+        }
+        if (!can_start(CAN_VAG)) {
+            can_stop();
+            console_printf("ClearFault %02X Erase skipped because CAN initialization failed.\r\n", (unsigned)address);
+            return false;
+        }
+        if (!uds && address != 0x19 && address != 0x01) {
+            query_gateway(&module, 1);
+        }
+        bool result = uds ? clear_uds(&module) : clear_kwp(&module);
+        can_stop();
+        return result;
+    }
+    return false;
 }

@@ -4,9 +4,18 @@
 #include "obd.h"
 #include "vag.h"
 
+static const struct {
+    const char *name;
+    uint8_t address;
+} modules[] = {
+    {"engine", 0x01}, {"gateway", 0x19}, {"cluster", 0x17}, {"abs", 0x03}, {"airbag", 0x15},
+    {"transmission", 0x02}, {"climate", 0x08}, {"electrics", 0x09}, {"column", 0x16},
+    {"steering", 0x44}, {"radio", 0x56}, {"driverdoor", 0x42}, {"rearleftdoor", 0x62}
+};
+
 static void show_info(void)
 {
-    console_printf("OctaviaOBD 1.4 | NUCLEO-G474RE | %s | Classical CAN 500 kbit/s | OBD-II, VW TP 2.0 and UDS\r\n",
+    console_printf("OctaviaOBD 1.5 | NUCLEO-G474RE | %s | Classical CAN 500 kbit/s | OBD-II, VW TP 2.0 and UDS\r\n",
                    board_clock_name());
 }
 
@@ -17,17 +26,21 @@ static void completion(bool ok)
 
 static bool dispatch_module(const char *command)
 {
-    static const struct {
-        const char *name;
-        uint8_t address;
-    } modules[] = {
-        {"vagmodules", 0}, {"vagengine", 0x01}, {"vaggateway", 0x19}, {"vagcluster", 0x17},
-        {"vagabs", 0x03}, {"vagairbag", 0x15}, {"vagtransmission", 0x02}, {"vagclimate", 0x08},
-        {"vagelectrics", 0x09}, {"vagcolumn", 0x16}, {"vagsteering", 0x44}, {"vagradio", 0x56}
-    };
+    if (strcmp(command, "vagmodules") == 0) {
+        completion(vag_modules(0));
+        return true;
+    }
+
+    bool kwp = strncmp(command, "clearkwp", 8) == 0;
+    bool uds = strncmp(command, "clearuds", 8) == 0;
+    if (!kwp && !uds && strncmp(command, "vag", 3) != 0) {
+        return false;
+    }
+    const char *name = command + (kwp || uds ? 8 : 3);
     for (unsigned index = 0; index < sizeof(modules) / sizeof(modules[0]); ++index) {
-        if (strcmp(command, modules[index].name) == 0) {
-            completion(vag_modules(modules[index].address));
+        if (strcmp(name, modules[index].name) == 0) {
+            uint8_t address = modules[index].address;
+            completion(kwp || uds ? vag_clear(address, uds) : vag_modules(address));
             return true;
         }
     }
@@ -58,8 +71,11 @@ static void dispatch(const char *command)
         completion(vag_live());
     } else if (strcmp(command, "help") == 0) {
         console_printf("info selftest listen probe scan vin dtc live vag vaglive help\r\n");
-        console_printf("vagmodules vagengine vaggateway vagcluster vagabs vagairbag\r\n");
-        console_printf("vagtransmission vagclimate vagelectrics vagcolumn vagsteering vagradio\r\n");
+        console_printf("vagmodules\r\n");
+        for (unsigned index = 0; index < sizeof(modules) / sizeof(modules[0]); ++index) {
+            const char *name = modules[index].name;
+            console_printf("vag%s clearkwp%s clearuds%s\r\n", name, name, name);
+        }
     } else if (!dispatch_module(command)) {
         console_printf("Unknown command. Type help.\r\n");
         completion(false);

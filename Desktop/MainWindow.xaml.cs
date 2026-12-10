@@ -62,7 +62,7 @@ public partial class MainWindow : Window
         PageSubtitle.Text = nav == EngineNav ? "Škoda Octavia II · 1.9 TDI BXE" :
             nav == ObdNav ? "Emissions diagnostics over 500 kbit/s CAN" :
             nav == CanNav ? "Verify the Nucleo and its CAN connection" :
-            nav == ModulesNav ? "Read-only scan of the engine, gateway, safety and body modules" :
+            nav == ModulesNav ? "Fault memory and identification across the vehicle" :
             nav == RecordingsNav ? "CSV capture, playback and side-by-side session comparison" :
             "Commands and replies from the current session";
     }
@@ -183,6 +183,7 @@ public partial class MainWindow : Window
         connection = null;
         liveSupported = false;
         supportedCommands.Clear();
+        modulesReadSinceConnect.Clear();
         UpdateControls();
     }
 
@@ -356,21 +357,11 @@ public partial class MainWindow : Window
         vin = reading.Vin ?? vin;
         software = reading.Software ?? software;
         version = reading.Version ?? version;
-        VinValue.Text = vin ?? "—";
+        UpdateVinDisplay();
         SoftwareValue.Text = software is null ? "—" : $"{software} · {version}";
 
         if (command == "vag")
-        {
-            faults = reading.Faults;
-            FaultRows.ItemsSource = faults;
-            FaultSummary.Text = faults?.Count switch
-            {
-                null => "The latest scan returned no fault-memory result.",
-                0 => "The engine ECU reports zero stored codes.",
-                1 => "1 stored fault returned by the engine ECU.",
-                int count => $"{count} stored faults returned by the engine ECU."
-            };
-        }
+            ShowEngineFaults(reading.Faults);
 
         if (reading.Sample is { } sample)
         {
@@ -402,6 +393,24 @@ public partial class MainWindow : Window
                 : command == "vag" ? "Engine scan complete." : "Live sample received.", command == "vag" && reading.Faults is null);
         else
             SetStatus("The engine ECU returned no usable data. See the session log for the reply.", true);
+    }
+
+    private void HideVin_Changed(object sender, RoutedEventArgs e) => UpdateVinDisplay();
+
+    private void UpdateVinDisplay() =>
+        VinValue.Text = vin is null ? "—" : HideVinCheck.IsChecked == true ? "Hidden" : vin;
+
+    private void ShowEngineFaults(IReadOnlyList<EngineFault>? currentFaults)
+    {
+        faults = currentFaults;
+        FaultRows.ItemsSource = faults;
+        FaultSummary.Text = faults?.Count switch
+        {
+            null => "The latest scan returned no fault-memory result.",
+            0 => "The engine ECU reports zero stored codes.",
+            1 => "1 fault record returned by the engine ECU.",
+            int count => $"{count} fault records returned by the engine ECU."
+        };
     }
 
     private static string FormatValue(double? value, string format) =>

@@ -220,7 +220,8 @@ bool isotp_request(uint16_t tx, uint16_t rx, const uint8_t *request, unsigned si
     }
 
     uint32_t start = board_millis();
-    Request expected = {request[0], size > 1 ? request[1] : -1};
+    // ClearDiagnosticInformation returns the positive SID without a group echo.
+    Request expected = {request[0], size > 1 && request[0] != 0x14 ? request[1] : -1};
     for (uint32_t now = start; now - start < REQUEST_LIMIT_MS; now = board_millis()) {
         if (reply->state == EMPTY && now - start >= FIRST_RESPONSE_MS) {
             break;
