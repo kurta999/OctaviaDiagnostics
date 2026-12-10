@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="810" viewBox="0 0 1360 810">
+<title>SparkFun CAB-10087 to STM32 NUCLEO-G474RE wiring</title>
+<desc>Female DB9 mating face. Pin 3 goes to CAN high, 5 to CAN low and 1 to ground on the CAN transceiver. Its TXD input goes to CN10 pin 12 PA12 and its RXD output to CN10 pin 14 PA11. Join grounds. Do not connect pin 9.</desc>
+<style>
+  text { font-family: "Segoe UI", Arial, sans-serif; fill: #14213a; }
+  .headline { font-size: 41px; font-weight: 750; } .sub { font-size: 22px; fill: #495c75; }
+  .card { fill: white; stroke: #c9d5e5; stroke-width: 2; } .title { font-size: 26px; font-weight: 700; }
+  .label { font-size: 19px; font-weight: 700; } .small { font-size: 17px; fill: #495c75; }
+  .chip { font-size: 19px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+  .wire { fill: none; stroke-width: 4; stroke-linecap: round; }
+  .hi { stroke: #996200; } .lo { stroke: #0867ad; } .gnd { stroke: #48566b; }
+  .tx { stroke: #177847; } .rx { stroke: #7234a0; }
+</style>
+<rect width="1360" height="810" fill="#eef3fa"/>
+<text x="44" y="58" class="headline">Škoda OBD-II CAN wiring</text>
+<text x="46" y="93" class="sub">SparkFun CAB-10087 · CAN transceiver · STM32 NUCLEO-G474RE</text>
+
+<rect x="44" y="138" width="392" height="440" rx="18" class="card"/>
+<text x="70" y="181" class="title">Cable DB9 female</text>
+<text x="70" y="212" class="small">Look into the socket holes</text>
+<path d="M92 246 H389 Q401 246 397 257 L375 353 Q373 364 362 364 H120 Q109 364 107 353 L85 257 Q82 246 92 246 Z" fill="#f3f6fb" stroke="#8293a9" stroke-width="2.5"/>
+<circle cx="128" cy="280" r="18" fill="#dbeeff" stroke="#0867ad" stroke-width="2"/><text x="128" y="280" class="chip">5</text>
+<circle cx="184" cy="280" r="18" fill="white" stroke="#9aa8bb" stroke-width="2"/><text x="184" y="280" class="chip">4</text>
+<circle cx="240" cy="280" r="18" fill="#fff0c8" stroke="#996200" stroke-width="2"/><text x="240" y="280" class="chip">3</text>
+<circle cx="296" cy="280" r="18" fill="white" stroke="#9aa8bb" stroke-width="2"/><text x="296" y="280" class="chip">2</text>
+<circle cx="352" cy="280" r="18" fill="#e2e8f0" stroke="#48566b" stroke-width="2"/><text x="352" y="280" class="chip">1</text>
+<circle cx="156" cy="329" r="18" fill="#ffe5e5" stroke="#bc3a40" stroke-width="2"/><text x="156" y="329" class="chip">9</text>
+<circle cx="212" cy="329" r="18" fill="white" stroke="#9aa8bb" stroke-width="2"/><text x="212" y="329" class="chip">8</text>
+<circle cx="268" cy="329" r="18" fill="white" stroke="#9aa8bb" stroke-width="2"/><text x="268" y="329" class="chip">7</text>
+<circle cx="324" cy="329" r="18" fill="white" stroke="#9aa8bb" stroke-width="2"/><text x="324" y="329" class="chip">6</text>
+<rect x="70" y="392" width="302" height="43" rx="8" fill="#fff0f0"/>
+<text x="82" y="419" class="label" style="fill:#a42932">Pin 9 · battery +12 V · leave open</text>
+<text x="412" y="461" text-anchor="end" class="label">3 · CAN High (OBD 6)</text>
+<text x="412" y="506" text-anchor="end" class="label">5 · CAN Low (OBD 14)</text>
+<text x="412" y="551" text-anchor="end" class="label">1 · Signal GND (OBD 5)</text>
+
+<rect x="526" y="138" width="307" height="440" rx="18" class="card"/>
+<text x="550" y="181" class="title">CAN transceiver</text>
+<text x="550" y="212" class="small">Use 3.3 V-compatible logic</text>
+<text x="550" y="258" class="label">Power per module datasheet</text>
+<text x="550" y="287" class="small">Set normal mode</text>
+<text x="550" y="316" class="small">Disable the 120 Ω terminator</text>
+<text x="550" y="343" class="small">for an in-car connection</text>
+<text x="550" y="461" class="label">CANH</text>
+<text x="550" y="506" class="label">CANL</text>
+<text x="550" y="551" class="label">GND</text>
+<text x="809" y="461" text-anchor="end" class="label">TXD input</text>
+<text x="809" y="506" text-anchor="end" class="label">RXD output</text>
+<text x="809" y="551" text-anchor="end" class="label">GND</text>
+
+<rect x="923" y="138" width="393" height="440" rx="18" class="card"/>
+<text x="947" y="181" class="title">NUCLEO-G474RE</text>
+<text x="947" y="212" class="small">CN10 · even row from the pin 2 mark</text>
+<path d="M966 263 H1276 M966 307 H1276" stroke="#c0cbda" stroke-width="7" stroke-linecap="round"/>
+<circle cx="966" cy="263" r="13" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="966" y="263" class="chip" style="font-size:13px">1</text><circle cx="966" cy="307" r="14" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="966" y="307" class="chip" style="font-size:13px">2</text>
+<circle cx="1000.4" cy="263" r="13" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1000.4" y="263" class="chip" style="font-size:13px">3</text><circle cx="1000.4" cy="307" r="14" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1000.4" y="307" class="chip" style="font-size:13px">4</text>
+<circle cx="1034.8" cy="263" r="13" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1034.8" y="263" class="chip" style="font-size:13px">5</text><circle cx="1034.8" cy="307" r="14" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1034.8" y="307" class="chip" style="font-size:13px">6</text>
+<circle cx="1069.2" cy="263" r="13" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1069.2" y="263" class="chip" style="font-size:13px">7</text><circle cx="1069.2" cy="307" r="14" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1069.2" y="307" class="chip" style="font-size:13px">8</text>
+<circle cx="1103.6" cy="263" r="13" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1103.6" y="263" class="chip" style="font-size:13px">9</text><circle cx="1103.6" cy="307" r="14" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1103.6" y="307" class="chip" style="font-size:13px">10</text>
+<circle cx="1138" cy="263" r="13" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1138" y="263" class="chip" style="font-size:13px">11</text><circle cx="1138" cy="307" r="14" fill="#dcefe4" stroke="#177847" stroke-width="2"/><text x="1138" y="307" class="chip" style="font-size:13px">12</text>
+<circle cx="1172.4" cy="263" r="13" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1172.4" y="263" class="chip" style="font-size:13px">13</text><circle cx="1172.4" cy="307" r="14" fill="#eddff5" stroke="#7234a0" stroke-width="2"/><text x="1172.4" y="307" class="chip" style="font-size:13px">14</text>
+<circle cx="1206.8" cy="263" r="13" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1206.8" y="263" class="chip" style="font-size:13px">15</text><circle cx="1206.8" cy="307" r="14" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1206.8" y="307" class="chip" style="font-size:13px">16</text>
+<circle cx="1241.2" cy="263" r="13" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1241.2" y="263" class="chip" style="font-size:13px">17</text><circle cx="1241.2" cy="307" r="14" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1241.2" y="307" class="chip" style="font-size:13px">18</text>
+<circle cx="1275.6" cy="263" r="13" fill="#f3f6fb" stroke="#a9b6c8" stroke-width="2"/><text x="1275.6" y="263" class="chip" style="font-size:13px">19</text><circle cx="1275.6" cy="307" r="14" fill="#e2e8f0" stroke="#48566b" stroke-width="2"/><text x="1275.6" y="307" class="chip" style="font-size:13px">20</text>
+<text x="947" y="354" class="small">Count along the row that begins 2, 4, 6.</text>
+<text x="947" y="461" class="label">12 · PA12 / FDCAN1 TX</text>
+<text x="947" y="506" class="label">14 · PA11 / FDCAN1 RX</text>
+<text x="947" y="551" class="label">20 · GND</text>
+
+<path d="M436 454 H526" class="wire hi"/><path d="M436 499 H526" class="wire lo"/><path d="M436 544 H526 M833 544 H923" class="wire gnd"/>
+<path d="M833 454 H923 M845 447 L833 454 L845 461" class="wire tx"/>
+<path d="M833 499 H923 M911 492 L923 499 L911 506" class="wire rx"/>
+
+<rect x="44" y="611" width="1272" height="148" rx="18" fill="#e1eaf6"/>
+<text x="70" y="650" class="title">Connect the PC by USB</text>
+<text x="70" y="685" class="sub">PC USB → Nucleo ST-LINK USB · COM9 on this PC · 115200 baud</text>
+<text x="70" y="724" class="small">Use a numbered DB9 male breakout. This cable carries vehicle signals. Keep it away from PC RS-232 ports and MCU GPIO.</text>
+</svg>

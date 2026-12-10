@@ -1,0 +1,414 @@
+<Window x:Class="OctaviaDiagnostics.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OctaviaDiagnostics"
+        Title="Octavia Diagnostics" Width="1260" Height="870" MinWidth="960" MinHeight="650"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Canvas}"
+        FontFamily="Segoe UI" Foreground="{StaticResource Text}" UseLayoutRounding="True">
+    <Window.Resources>
+        <Style x:Key="MetricValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="37"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,6,0,1"/>
+        </Style>
+        <Style x:Key="ToolbarAction" TargetType="Button" BasedOn="{StaticResource Action}">
+            <Setter Property="Margin" Value="0,0,9,7"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="222"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Line}"
+                BorderThickness="0,0,1,0">
+            <DockPanel Margin="18,26,18,18" LastChildFill="True">
+                <StackPanel DockPanel.Dock="Top">
+                    <StackPanel Orientation="Horizontal" Margin="4,0,0,0">
+                        <Border Width="34" Height="34" Background="{StaticResource Accent}" CornerRadius="9">
+                            <TextBlock Text="O" Foreground="#182A16" FontSize="20" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="Octavia" FontSize="26" FontWeight="SemiBold" Margin="10,-1,0,0"/>
+                    </StackPanel>
+                    <TextBlock Text="Diagnostics" Style="{StaticResource MutedText}" Margin="5,8,0,28" FontSize="14"/>
+                </StackPanel>
+                <Border DockPanel.Dock="Bottom" Style="{StaticResource CardBorder}" Padding="12">
+                    <StackPanel>
+                        <TextBlock Text="Nucleo connection" FontSize="13" FontWeight="SemiBold"/>
+                        <Grid Margin="0,10,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="36"/>
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="PortPicker" Height="36" Padding="6,0" FontSize="13"
+                                      AutomationProperties.Name="Serial port" SelectionChanged="PortPicker_SelectionChanged"/>
+                            <Button x:Name="RefreshPorts" Grid.Column="1" Content="↻" FontSize="18" MinHeight="36"
+                                    Margin="4,0,0,0" Padding="2" Style="{StaticResource Action}"
+                                    AutomationProperties.Name="Refresh serial ports" ToolTip="Refresh serial ports"
+                                    Click="RefreshPorts_Click"/>
+                        </Grid>
+                        <Button x:Name="ConnectionButton" Content="Connect" Style="{StaticResource Action}"
+                                Click="ConnectionButton_Click"/>
+                        <CheckBox x:Name="ReconnectCheck" Content="Auto reconnect" Foreground="{StaticResource Text}"
+                                  Margin="0,10,0,0" Checked="ReconnectCheck_Changed" Unchecked="ReconnectCheck_Changed"/>
+                        <TextBlock Text="115200 baud · USB" Style="{StaticResource MutedText}" FontSize="11" Margin="0,10,0,0"/>
+                    </StackPanel>
+                </Border>
+                <StackPanel>
+                    <RadioButton x:Name="EngineNav" GroupName="Views" Content="Engine" Tag="Engine diagnostics"
+                                 Style="{StaticResource Nav}" Checked="Navigate" IsChecked="True"/>
+                    <RadioButton x:Name="ModulesNav" GroupName="Views" Content="Vehicle modules" Tag="Vehicle modules"
+                                 Style="{StaticResource Nav}" Checked="Navigate"/>
+                    <RadioButton x:Name="RecordingsNav" GroupName="Views" Content="Recordings" Tag="Recordings"
+                                 Style="{StaticResource Nav}" Checked="Navigate"/>
+                    <RadioButton x:Name="ObdNav" GroupName="Views" Content="Generic OBD-II" Tag="Generic OBD-II"
+                                 Style="{StaticResource Nav}" Checked="Navigate"/>
+                    <RadioButton x:Name="CanNav" GroupName="Views" Content="CAN tools" Tag="CAN tools"
+                                 Style="{StaticResource Nav}" Checked="Navigate"/>
+                    <RadioButton x:Name="LogNav" GroupName="Views" Content="Session log" Tag="Session log"
+                                 Style="{StaticResource Nav}" Checked="Navigate"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Column="1" Margin="28,22,28,12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock x:Name="PageTitle" Text="Engine diagnostics" FontSize="31" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="PageSubtitle" Text="Škoda Octavia II · 1.9 TDI BXE" FontSize="14"
+                               Style="{StaticResource MutedText}" Margin="0,4,0,0"/>
+                </StackPanel>
+                <Border Grid.Column="1" Background="{StaticResource Card}" BorderBrush="{StaticResource Line}"
+                        BorderThickness="1" CornerRadius="16" Padding="12,7" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="ConnectionDot" Width="7" Height="7" Fill="{StaticResource Inactive}"
+                                 VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="ConnectionState" Text="Disconnected" FontSize="12" FontWeight="SemiBold"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <ScrollViewer Grid.Row="1" x:Name="EnginePanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,0,8,0">
+                    <DockPanel Margin="0,0,0,6">
+                        <TextBlock DockPanel.Dock="Right" x:Name="SampleTime" Text="No sample yet" VerticalAlignment="Center"
+                                   Style="{StaticResource MutedText}" Margin="10,0,0,7" FontSize="12"/>
+                        <WrapPanel>
+                            <Button x:Name="EngineScan" Content="Scan engine" Tag="vag" Style="{StaticResource Primary}"
+                                    Margin="0,0,9,7" Click="RunCommand_Click"/>
+                            <Button x:Name="ReadLive" Content="Read live" Tag="vaglive" Style="{StaticResource ToolbarAction}"
+                                    Click="RunCommand_Click"/>
+                            <Button x:Name="LiveButton" Content="Start live" Style="{StaticResource ToolbarAction}"
+                                    Click="LiveButton_Click"/>
+                            <Button x:Name="RecordEngine" Content="Record CSV" Style="{StaticResource ToolbarAction}"
+                                    Click="Record_Click"/>
+                        </WrapPanel>
+                    </DockPanel>
+
+                    <UniformGrid Columns="4" Margin="0,0,0,12">
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,8,0" Padding="15">
+                            <StackPanel>
+                                <TextBlock Text="Engine speed" Style="{StaticResource MutedText}"/>
+                                <TextBlock x:Name="RpmValue" Text="—" Style="{StaticResource MetricValue}"/>
+                                <TextBlock Text="rpm" Style="{StaticResource MutedText}" FontSize="12"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,8,0" Padding="15">
+                            <StackPanel>
+                                <TextBlock Text="Coolant" Style="{StaticResource MutedText}"/>
+                                <TextBlock x:Name="CoolantValue" Text="—" Style="{StaticResource MetricValue}"/>
+                                <TextBlock Text="°C" Style="{StaticResource MutedText}" FontSize="12"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,8,0" Padding="15">
+                            <StackPanel>
+                                <TextBlock Text="Injected fuel" Style="{StaticResource MutedText}"/>
+                                <TextBlock x:Name="FuelValue" Text="—" Style="{StaticResource MetricValue}"/>
+                                <TextBlock Text="mg/stroke" Style="{StaticResource MutedText}" FontSize="12"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardBorder}" Padding="15">
+                            <StackPanel>
+                                <TextBlock Text="Injection duration" Style="{StaticResource MutedText}"/>
+                                <TextBlock x:Name="DurationValue" Text="—" Style="{StaticResource MetricValue}"/>
+                                <TextBlock Text="crank degrees" Style="{StaticResource MutedText}" FontSize="12"/>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2.1*"/>
+                            <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource CardBorder}" Margin="0,0,8,0">
+                            <DockPanel>
+                                <Grid DockPanel.Dock="Top" Margin="0,0,0,5">
+                                    <TextBlock Text="Live trend" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="ChartMetric" HorizontalAlignment="Right" Width="165" Height="29"
+                                              DisplayMemberPath="Label" SelectionChanged="ChartMetric_SelectionChanged"
+                                              AutomationProperties.Name="Trend metric"/>
+                                </Grid>
+                                <local:LiveChart x:Name="TrendChart" Height="162" AutomationProperties.Name="Live trend chart"/>
+                            </DockPanel>
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource CardBorder}">
+                            <StackPanel>
+                                <TextBlock Text="Vehicle identity" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock Text="VIN" Style="{StaticResource MutedText}" Margin="0,12,0,1"/>
+                                <TextBlock x:Name="VinValue" Text="—" FontFamily="Consolas" FontSize="17" TextWrapping="Wrap"/>
+                                <TextBlock Text="ECU software" Style="{StaticResource MutedText}" Margin="0,11,0,1"/>
+                                <TextBlock x:Name="SoftwareValue" Text="—" FontFamily="Consolas" FontSize="15" TextWrapping="Wrap"/>
+                                <TextBlock Text="VW TP 2.0 · KWP2000" Style="{StaticResource MutedText}" FontSize="12"
+                                           Margin="0,14,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,7">
+                                <TextBlock Text="Engine fault memory" Style="{StaticResource SectionTitle}"/>
+                                <Button HorizontalAlignment="Right" x:Name="EngineReport" Content="Save report…"
+                                        Style="{StaticResource Action}" Click="SaveReport_Click" Padding="10,3" MinHeight="28"/>
+                            </Grid>
+                            <TextBlock x:Name="FaultSummary" Text="Scan the engine to read the stored codes."
+                                       Style="{StaticResource MutedText}" Margin="0,0,0,5"/>
+                            <ItemsControl x:Name="FaultRows">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,9">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="72"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Code}" FontFamily="Consolas" FontWeight="Bold"
+                                                           Foreground="{StaticResource Warning}" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Description}" TextWrapping="Wrap"
+                                                           VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding StatusLabel}"
+                                                           Style="{StaticResource MutedText}" Margin="12,0,0,0" FontSize="12"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button x:Name="EngineDetails" Content="Fault details…" HorizontalAlignment="Left"
+                                    Margin="0,9,0,0" Style="{StaticResource Action}" Click="EngineDetails_Click"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardBorder}">
+                        <StackPanel>
+                            <TextBlock Text="Airflow, boost and injectors" Style="{StaticResource SectionTitle}" Margin="0,0,0,9"/>
+                            <ItemsControl x:Name="AdvancedValues">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,3,18,3">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource MutedText}"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Grid x:Name="ModulesPanel" Grid.Row="1" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <WrapPanel>
+                    <Button x:Name="ModuleScan" Content="Scan modules" Tag="vagmodules" Style="{StaticResource Primary}"
+                            Margin="0,0,9,7" Click="RunCommand_Click"/>
+                    <Button x:Name="ModuleDetails" Content="Read selected details" Style="{StaticResource ToolbarAction}"
+                            Click="ModuleDetails_Click"/>
+                </WrapPanel>
+                <Grid Grid.Row="1" Margin="0,5,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.15*"/>
+                        <ColumnDefinition Width="1*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,9,0" Padding="10">
+                        <ListBox x:Name="ModuleRows" Background="Transparent" BorderThickness="0"
+                                 Foreground="{StaticResource Text}" SelectionChanged="ModuleRows_SelectionChanged"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Vehicle modules">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Row" Background="Transparent" Padding="10,9" CornerRadius="7">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Row" Property="Background" Value="{StaticResource Sidebar}"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Row" Property="Background" Value="{StaticResource Hover}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Address}" FontFamily="Consolas" Foreground="{StaticResource Accent}" Margin="0,1,0,0"/>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Status}" Style="{StaticResource MutedText}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                    <Border Grid.Column="1" Style="{StaticResource CardBorder}">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                <TextBlock x:Name="ModuleTitle" Text="Module details" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock x:Name="ModuleIdentity" Text="Select a module to view its scan result."
+                                           Style="{StaticResource MutedText}" Margin="0,4,0,0"/>
+                            </StackPanel>
+                            <TextBox x:Name="ModuleOutput" Style="{StaticResource Output}" AutomationProperties.Name="Module faults and freeze-frame data"/>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <ScrollViewer Grid.Row="1" x:Name="RecordingsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="0,0,8,0">
+                    <WrapPanel Margin="0,0,0,6">
+                        <Button x:Name="RecordButton" Content="Record CSV" Style="{StaticResource Primary}"
+                                Margin="0,0,9,7" Click="Record_Click"/>
+                        <Button x:Name="OpenRecording" Content="Open CSV…" Style="{StaticResource ToolbarAction}" Click="OpenRecording_Click"/>
+                        <Button x:Name="CompareRecording" Content="Compare CSV…" Style="{StaticResource ToolbarAction}" Click="CompareRecording_Click"/>
+                        <Button x:Name="ClearComparison" Content="Remove comparison" Style="{StaticResource ToolbarAction}" Click="ClearComparison_Click"/>
+                    </WrapPanel>
+                    <Border Style="{StaticResource CardBorder}" Margin="0,0,0,11">
+                        <StackPanel>
+                            <TextBlock x:Name="RecordingStatus" Style="{StaticResource MutedText}" Text="No recording in progress"/>
+                            <TextBlock x:Name="LoadedSessions" Margin="0,8,0,9" Text="Open a CSV to play its timeline." TextWrapping="Wrap"/>
+                            <DockPanel>
+                                <Button x:Name="PlaybackButton" DockPanel.Dock="Left" Content="Play" Style="{StaticResource Action}"
+                                        MinHeight="30" Padding="11,4" Click="Playback_Click"/>
+                                <ComboBox x:Name="PlaybackSpeed" DockPanel.Dock="Right" Width="63" Height="29" SelectedIndex="0"
+                                          Margin="9,0,0,0" AutomationProperties.Name="Playback speed">
+                                    <ComboBoxItem Content="1×"/>
+                                    <ComboBoxItem Content="5×"/>
+                                    <ComboBoxItem Content="20×"/>
+                                </ComboBox>
+                                <TextBlock DockPanel.Dock="Right" x:Name="PlaybackTime" Text="0:00 / 0:00" Width="116" Margin="7,0,0,0"
+                                           VerticalAlignment="Center" Style="{StaticResource MutedText}"/>
+                                <Slider x:Name="PlaybackPosition" Minimum="0" Maximum="1" Margin="8,4,3,0"
+                                        AutomationProperties.Name="Playback position" ValueChanged="PlaybackPosition_Changed"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardBorder}" Padding="15" Margin="0,0,0,10">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top">
+                                <ComboBox x:Name="TrackOneSignal" DockPanel.Dock="Left" DisplayMemberPath="Label" Width="172" Height="29"
+                                          SelectionChanged="RecordingSignals_Changed" AutomationProperties.Name="First chart signal"/>
+                                <TextBlock x:Name="TrackOneValue" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           Style="{StaticResource MutedText}" Text="—"/>
+                            </DockPanel>
+                            <local:LiveChart x:Name="TrackOneChart" Height="142" AutomationProperties.Name="First recording chart"/>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardBorder}" Padding="15">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top">
+                                <ComboBox x:Name="TrackTwoSignal" DockPanel.Dock="Left" DisplayMemberPath="Label" Width="172" Height="29"
+                                          SelectionChanged="RecordingSignals_Changed" AutomationProperties.Name="Second chart signal"/>
+                                <TextBlock x:Name="TrackTwoValue" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           Style="{StaticResource MutedText}" Text="—"/>
+                            </DockPanel>
+                            <local:LiveChart x:Name="TrackTwoChart" Height="142" AutomationProperties.Name="Second recording chart"/>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Grid x:Name="ObdPanel" Grid.Row="1" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <WrapPanel>
+                    <Button Content="Run OBD scan" Tag="scan" Style="{StaticResource Primary}" Margin="0,0,9,7"
+                            Click="RunCommand_Click"/>
+                    <Button Content="Find ECU" Tag="probe" Style="{StaticResource ToolbarAction}" Click="RunCommand_Click"/>
+                    <Button Content="Read VIN" Tag="vin" Style="{StaticResource ToolbarAction}" Click="RunCommand_Click"/>
+                    <Button Content="Read fault codes" Tag="dtc" Style="{StaticResource ToolbarAction}" Click="RunCommand_Click"/>
+                    <Button Content="Read live data" Tag="live" Style="{StaticResource ToolbarAction}" Click="RunCommand_Click"/>
+                </WrapPanel>
+                <TextBox Grid.Row="1" x:Name="ObdOutput" Style="{StaticResource Output}" Margin="0,5,0,0"
+                         Text="Choose an OBD-II command to see the ECU replies." AutomationProperties.Name="OBD-II results"/>
+            </Grid>
+
+            <Grid x:Name="CanPanel" Grid.Row="1" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <WrapPanel>
+                    <Button Content="Board info" Tag="info" Style="{StaticResource ToolbarAction}" Click="RunCommand_Click"/>
+                    <Button Content="Run loopback" Tag="selftest" Style="{StaticResource ToolbarAction}" Click="RunCommand_Click"/>
+                    <Button Content="Listen for 2 seconds" Tag="listen" Style="{StaticResource ToolbarAction}"
+                            Click="RunCommand_Click"/>
+                    <Button Content="Wiring diagram" Style="{StaticResource ToolbarAction}" Click="OpenWiring_Click"/>
+                </WrapPanel>
+                <TextBox Grid.Row="1" x:Name="CanOutput" Style="{StaticResource Output}" Margin="0,5,0,0"
+                         Text="Run loopback to test the Nucleo, or listen to count frames on the vehicle bus."
+                         AutomationProperties.Name="CAN tool results"/>
+            </Grid>
+
+            <Grid x:Name="LogPanel" Grid.Row="1" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <WrapPanel>
+                    <Button x:Name="LogReport" Content="Save report…" Style="{StaticResource Primary}" Margin="0,0,9,7"
+                            Click="SaveReport_Click"/>
+                    <Button x:Name="CopyLog" Content="Copy log" Style="{StaticResource ToolbarAction}" Click="CopyLog_Click"/>
+                </WrapPanel>
+                <TextBox Grid.Row="1" x:Name="LogOutput" Style="{StaticResource Output}" Margin="0,5,0,0"
+                         AutomationProperties.Name="Session transcript"/>
+            </Grid>
+
+            <DockPanel Grid.Row="2" Margin="0,9,0,0" LastChildFill="True">
+                <ProgressBar DockPanel.Dock="Left" x:Name="ActivityBar" Width="36" Height="3"
+                             Background="{StaticResource Line}" Foreground="{StaticResource Accent}"
+                             Margin="0,0,9,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                <TextBlock x:Name="StatusText" Text="Select the Nucleo serial port and connect."
+                           Style="{StaticResource MutedText}" FontSize="12" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+        </Grid>
+    </Grid>
+</Window>
